@@ -1,0 +1,9 @@
+// /etc/polkit-1/rules.d/50-tzukucare-wifi.rules
+// Permite que los usuarios del grupo "netdev" (el usuario de la Pi ya lo está) cambien el Wi-Fi
+// con nmcli aunque TzukuCare corra como servicio de systemd (fuera de la sesión del escritorio).
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 &&
+        subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+});
