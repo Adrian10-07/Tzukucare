@@ -1,0 +1,29 @@
+# /etc/systemd/system/tzukucare.service
+# Arranca TzukuCare (main.py) al encender la Raspberry Pi, cuando ya hay escritorio.
+# Cambia TU_USUARIO, 1000 (tu UID: `id -u`) y la carpeta si no usas el instalador.
+[Unit]
+Description=TzukuCare - Monitoreo canino
+# Espera al escritorio. La red se pide pero NO se exige: si no hay Wi-Fi la app debe abrir
+# igual para poder conectarse desde el botón Wi-Fi.
+After=graphical.target network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=TU_USUARIO
+WorkingDirectory=/home/TU_USUARIO/tzukucare
+# Entorno gráfico y de audio del usuario que inició sesión en el escritorio
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/TU_USUARIO/.Xauthority
+Environment=QT_QPA_PLATFORM=xcb
+Environment=PYTHONUNBUFFERED=1
+# Espera hasta 90 s a que exista la pantalla (X11 o XWayland) antes de abrir la ventana
+ExecStartPre=/bin/sh -c 'for i in $(seq 90); do [ -S /tmp/.X11-unix/X0 ] && exit 0; sleep 1; done; echo "No apareció la pantalla :0"; exit 1'
+ExecStart=/home/TU_USUARIO/tzukucare/venv/bin/python main.py
+# Si el programa se cierra por un error, se vuelve a abrir a los 5 s
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical.target
