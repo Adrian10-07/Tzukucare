@@ -1,7 +1,5 @@
 import sys
-# El motor de inferencia (TFLite / ONNX Runtime) se carga ANTES que PyQt5: en Windows, si Qt
-# carga primero sus propias DLL de Visual C++, onnxruntime se cierra con "access violation".
-import models.audio_classifier  # noqa: F401
+import models.audio_classifier
 from PyQt5.QtWidgets import QApplication
 from views.main_window import MainWindow
 from models.firebase_service import FirebaseService
@@ -41,8 +39,7 @@ def main():
         if e.name != "tzuku_api":
             window.append_log(f"API TZUKU no disponible: {e}")
 
-    # [SINCRONIZACIÓN] Vincula la Pi con la app móvil (pestaña "Vincular" en Configuración).
-    # Para quitarlo: borra la carpeta sincronizacion/ (o este bloque).
+
     sync = None
     try:
         from sincronizacion import crear_servicio

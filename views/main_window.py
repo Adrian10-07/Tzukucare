@@ -2,11 +2,13 @@
 from PyQt5.QtWidgets import (QMainWindow, QApplication, QLabel, QVBoxLayout,
                              QHBoxLayout, QWidget, QFrame, QPushButton,
                              QSizePolicy, QGraphicsDropShadowEffect)
-from PyQt5.QtCore import Qt, pyqtSignal, QPointF, QTimer
+from PyQt5.QtCore import Qt, pyqtSignal, QPointF, QTimer, QSize
 from PyQt5.QtGui import (QFont, QCursor, QPixmap, QPainter, QColor,
-                         QPainterPath, QPen)
+                         QPainterPath, QPen, QIcon, QFontMetrics)
 from views.pixel_dog_widget import PixelDogWidget
 from views.config_dialog import ConfigDialog
+from views.wifi_dialog import WifiDialog, wifi_pixmap, _Tarea  # [WIFI]
+from models import wifi_service  # [WIFI]
 from views import alert_styles
 from views import theme
 import config
@@ -115,12 +117,19 @@ class MainWindow(QMainWindow):
         self._alerta_timer.setSingleShot(True)
         self._alerta_timer.timeout.connect(self._hide_extra_alert)
         self._init_ui()
+        # [WIFI] Revisa cada 30 s a qué red está conectada la Pi para mostrarla en el botón
+        self._wifi_tarea = None
+        self._wifi_timer = QTimer(self)
+        self._wifi_timer.timeout.connect(self._actualizar_wifi)
+        if wifi_service.disponible():
+            self._wifi_timer.start(30000)
+            QTimer.singleShot(500, self._actualizar_wifi)
 
     def _init_ui(self):
         small = self._is_small_screen()
         self._small = small
 
-        self.setStyleSheet(theme.main_window_qss(small))
+        self.setStyleSheet(theme.main_window_qss(small) + self._wifi_qss(small))
 
         root = QVBoxLayout()
         root.setContentsMargins(12, 10, 12, 12) if small else root.setContentsMargins(20, 16, 20, 20)
@@ -180,7 +189,19 @@ class MainWindow(QMainWindow):
 
         lay.addWidget(badge)
         lay.addLayout(textos)
+        # [WIFI] Botón que abre el modal de redes Wi-Fi (muestra la red actual)
+        self.btn_wifi = QPushButton("Wi-Fi")
+        self.btn_wifi.setObjectName("btn_wifi")
+        self.btn_wifi.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btn_wifi.setFont(theme.font(10 if small else 11, QFont.Bold))
+        self.btn_wifi.setFixedHeight(34 if small else 40)
+        self.btn_wifi.setIconSize(QSize(18, 18) if small else QSize(22, 22))
+        self.btn_wifi.setAccessibleName("Redes Wi-Fi")
+        self._set_wifi_label("")
+        self.btn_wifi.clicked.connect(self._on_wifi_button_clicked)
+
         lay.addStretch()
+        lay.addWidget(self.btn_wifi, alignment=Qt.AlignVCenter)
         lay.addWidget(self.btn_config, alignment=Qt.AlignVCenter)
         return header
 
@@ -285,6 +306,47 @@ class MainWindow(QMainWindow):
                 self.config_changed_signal.emit(dict(self._settings))
         finally:
             self._config_dialog = None
+
+    # ---------- [WIFI] Botón y modal de redes ----------
+    def _on_wifi_button_clicked(self):
+        dialog = WifiDialog(self)
+        dialog.red_cambiada.connect(self._set_wifi_label)
+        dialog.exec_()
+        self._actualizar_wifi()
+
+    def _actualizar_wifi(self):
+        if not wifi_service.disponible() or (self._wifi_tarea and self._wifi_tarea.isRunning()):
+            return
+        tarea = _Tarea(wifi_service.red_actual, parent=self)
+        tarea.listo.connect(lambda ssid, _err: self._set_wifi_label(ssid or ""))
+        tarea.finished.connect(lambda: setattr(self, "_wifi_tarea", None))
+        tarea.finished.connect(tarea.deleteLater)
+        self._wifi_tarea = tarea
+        tarea.start()
+
+    def _set_wifi_label(self, ssid: str):
+        conectado = bool(ssid)
+        color = theme.TURQUESA_OSC if conectado else theme.TEXTO_SUAVE
+        self.btn_wifi.setIcon(QIcon(wifi_pixmap(44, color, 4 if conectado else 0)))
+        texto = ssid if conectado else ("Sin Wi-Fi" if wifi_service.disponible() else "Wi-Fi")
+        ancho_max = 120 if self._small else 180
+        texto = QFontMetrics(self.btn_wifi.font()).elidedText(texto, Qt.ElideRight, ancho_max)
+        self.btn_wifi.setText(" " + texto)
+        self.btn_wifi.setToolTip(f"Conectado a {ssid}" if conectado else "Sin conexión Wi-Fi")
+
+    @staticmethod
+    def _wifi_qss(small: bool) -> str:
+        return f"""
+            QPushButton#btn_wifi {{
+                background-color: #FFFFFF;
+                color: {theme.TURQUESA_OSC};
+                border: none;
+                border-radius: {16 if small else 19}px;
+                padding: 0px {12 if small else 18}px;
+            }}
+            QPushButton#btn_wifi:hover {{ background-color: {theme.AMARILLO_SUAVE}; }}
+            QPushButton#btn_wifi:pressed {{ background-color: {theme.AMARILLO}; }}
+        """
 
     def on_calibration_done(self, nivel_max_db: float):
         if self._config_dialog is not None:

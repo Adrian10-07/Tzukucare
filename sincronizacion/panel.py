@@ -1,4 +1,3 @@
-"""Pestaña "Vincular" del modal de Configuración: QR, código y usuarios vinculados."""
 from datetime import datetime, timezone
 
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFrame, QLabel, QPushButton,

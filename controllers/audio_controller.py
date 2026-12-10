@@ -56,7 +56,7 @@ class AudioController(QThread):
         umbral = settings_store.umbral_db(settings)
         alcance = "sin límite" if umbral is None else f"{umbral:.0f} dBFS"
         self.log_signal.emit(
-            f"[{hora}] ⚙️ Configuración actualizada: {settings['ladridos']} ladridos | "
+            f"[{hora}] Configuración actualizada: {settings['ladridos']} ladridos | "
             f"Sensibilidad: {settings['sensibilidad']}% | Alcance: {alcance} | "
             f"Alertas extra: {', '.join(settings['alertas_extra']) or 'ninguna'}"
             + ("" if guardado else " (no se pudo guardar en disco)")
@@ -81,7 +81,7 @@ class AudioController(QThread):
         for clave in self.extra_alerts.update(detectadas):
             nombre, _, nivel = config.ALERTAS_EXTRA[clave]
             clase, score = detectadas[clave]
-            self.log_signal.emit(f"[{hora}] 🔔 ALERTA: {nombre} ({clase}, {score:.2f})")
+            self.log_signal.emit(f"[{hora}]  ALERTA: {nombre} ({clase}, {score:.2f})")
             self.extra_alert_signal.emit(clave)  # [ALERTAS UI]
             self.firebase_worker.enqueue(
                 clase, tipo=clave, nivel=nivel,
@@ -101,7 +101,7 @@ class AudioController(QThread):
                 break
 
         if input_device_index is None:
-            self.log_signal.emit("❌ Error: No se encontró micrófono disponible.")
+            self.log_signal.emit(" Error: No se encontró micrófono disponible.")
             p.terminate()
             return
 
@@ -115,7 +115,7 @@ class AudioController(QThread):
                 frames_per_buffer=config.CHUNK_SIZE
             )
         except Exception as e:
-            self.log_signal.emit(f"❌ Error al abrir micrófono: {e}")
+            self.log_signal.emit(f" Error al abrir micrófono: {e}")
             p.terminate()
             return
 

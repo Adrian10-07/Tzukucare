@@ -38,7 +38,6 @@ class SyncService(QThread):
                        "miembros": [], "admin": None, "nombre": self.nombre,
                        "dispositivo_id": self.dispositivo_id}
 
-    # ---------- API para la interfaz (cualquier hilo) ----------
     def qr_texto(self) -> str:
         codigo = self.estado.get("codigo") or ""
         return f"{ESQUEMA_QR}?d={self.dispositivo_id}&c={codigo}"
@@ -61,7 +60,6 @@ class SyncService(QThread):
         self._despertar.set()
         self.wait(3000)
 
-    # ---------- Hilo ----------
     def run(self):
         db = getattr(self.firebase, "db", None)
         if not getattr(self.firebase, "is_connected", False) or db is None:
@@ -75,7 +73,7 @@ class SyncService(QThread):
             try:
                 self._ciclo()
                 self.estado["conectado"] = True
-            except Exception as e:  # sin red, permisos, etc.: se reintenta en el siguiente ciclo
+            except Exception as e:
                 self.estado["conectado"] = False
                 self.log_signal.emit(f"Sincronización: {e}")
             self.estado_signal.emit(dict(self.estado))
